@@ -80,7 +80,7 @@ Gli script si lanciano dalla cartella del progetto, in quest'ordine:
 ```bash
 cd "Mortalità caldo 2026"
 for s in 21_baseline_attesi 22_eccesso 23_geografia 24_falsificazione 25_mappe 26_grafico_serie \
-         10_dlnm_primo_stadio 11_dlnm_meta 12_attribuibili 13_validazione \
+         26b_controlli_baseline 10_dlnm_primo_stadio 11_dlnm_meta 12_attribuibili 13_validazione \
          14_curve_per_estate 15_stagionalita_2026 27_stime_a_confronto 28_numeri_articolo \
          grafici_articolo; do
   Rscript "script/$s.R" || break
@@ -107,6 +107,7 @@ Gli script 21, 22 e 12 usano estrazioni casuali con seme fisso: rilanciati danno
 | `23_geografia.R` | relazione tra caldo e decessi in più tra le province |
 | `24_falsificazione.R` | lo stesso metodo applicato agli anni passati e ai periodi senza caldo |
 | `25_mappe.R`, `26_grafico_serie.R` | mappe e serie giornaliera |
+| `26b_controlli_baseline.R` | primavera ed estate negli anni passati, decessi attesi calcolati senza modello |
 | `10_dlnm_primo_stadio.R`, `11_dlnm_meta.R` | modello decessi-temperature, curve per provincia e nazionale |
 | `12_attribuibili.R`, `13_validazione.R` | morti attribuibili alle temperature, validazione fuori campione, diagnostica |
 | `14_curve_per_estate.R` | curva di rischio stimata per ogni estate dal 2012 al 2026 |
@@ -120,16 +121,16 @@ Gli script 21, 22 e 12 usano estrazioni casuali con seme fisso: rilanciati danno
 ## Revisioni
 
 L'analisi è passata da due revisioni avversarie. La prima (2/12/2026) ha riguardato il metodo: i
-controlli dei revisori sono in `revisione/` (vedi `revisione/README.md`). La seconda (7/12/2026) ha
-riguardato il codice: un revisore ha riletto tutti gli script e rieseguito le parti calcolabili, un
-altro ha ricalcolato i numeri dell'articolo con codice proprio partendo dal file Istat. I numeri
-coincidono. Da quella revisione vengono gli script 15 e 28 e le precisazioni qui sotto.
+controlli entrati nei risultati sono gli script 14, 15 e 26b. La seconda (7/12/2026) ha riguardato
+il codice: un revisore ha riletto tutti gli script e rieseguito le parti calcolabili, un altro ha
+ricalcolato i numeri dell'articolo con codice proprio partendo dal file Istat. I numeri coincidono.
+Da quella revisione vengono lo script 28 e le precisazioni qui sotto.
 
 ## Cose da sapere quando si leggono i numeri
 
 - L'atteso dell'intera estate dipende dalla tendenza stimata su nove anni. Con riferimenti diversi
   (tassi per età del 2023-2025, del solo 2024, del solo 2025) l'eccesso di maggio-agosto va da
-  -2.800 a +9.400 (`revisione/rev_eccesso/a5_baseline_alternativi.csv`). Nei giorni di ondata resta
+  -2.800 a +9.400 (`output/controllo_baseline_alternative.csv`). Nei giorni di ondata resta
   positivo in tutte le varianti.
 - La correzione di completezza vale circa 1.400 decessi su maggio-agosto (210.440 registrati,
   211.844 corretti) e circa 800 nei giorni di ondata. Si potrà verificare con il prossimo rilascio.

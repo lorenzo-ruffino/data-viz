@@ -1,10 +1,9 @@
-# Tutte le stime dei morti dovuti al caldo anomalo di maggio-agosto 2026 in una tabella,
-# dopo la revisione avversaria del 2/12/2026 (vedi output/revisione_avversaria.md).
+# Tutte le stime dei morti dovuti al caldo anomalo di maggio-agosto 2026 in una tabella.
 #
 # Input: output/eccesso_italia_periodi.csv, output/attribuibili_sensibilita.csv,
 #        output/attribuibili_stagionalita_2026.csv (15_stagionalita_2026.R),
-#        revisione/rev_eccesso/a1_spring_vs_summer.csv, a5_baseline_alternativi.csv
-#        (tabelle dei revisori, vedi revisione/README.md)
+#        output/controllo_primavera_estate.csv, output/controllo_baseline_alternative.csv
+#        (26b_controlli_baseline.R)
 # Output: output/stime_a_confronto.csv
 
 library(data.table)
@@ -22,7 +21,7 @@ stopifnot(nrow(ma_t) == 1, nrow(ma_c) == 1, nrow(on_t) == 1, ma_c$atteso < ma_t$
 
 # Calibrazione parziale: negli anni passati (residui leave-one-year-out) lo scarto di
 # aprile-14 maggio si trasferisce ai giorni non caldi di metà maggio-agosto solo in parte.
-sv <- fread("revisione/rev_eccesso/a1_spring_vs_summer.csv")[grepl("^loyo", prova)]
+sv <- fread("output/controllo_primavera_estate.csv")[grepl("^loyo", prova)]
 m <- lm(I(su_nc - 1) ~ I(sp - 1), sv)
 sp26 <- riga("tendenza", "1 aprile-14 maggio")[, oss / atteso]
 pr <- predict(m, data.frame(sp = sp26), interval = "prediction")
@@ -30,7 +29,7 @@ att_par <- ma_t$atteso * (1 + pr)
 cat(sprintf("Pendenza primavera -> estate: %.2f (es %.2f, n = %d); fattore 2026: %.4f\n",
             coef(m)[2], summary(m)$coefficients[2, 2], nrow(sv), 1 + pr[1]))
 
-ba <- fread("revisione/rev_eccesso/a5_baseline_alternativi.csv")
+ba <- fread("output/controllo_baseline_alternative.csv")
 as_ <- fread("output/attribuibili_sensibilita.csv")[periodo == "2026 mag-ago" & livello == "Italia" & tipo == "anomalia"]
 dl <- function(s) as_[specifica == s, .(an, an_lo, an_hi)]
 # curva del solo 2026 con stagionalità propria del 2026: dipende dai gradi di libertà
@@ -51,7 +50,7 @@ tab <- rbind(
   data.table("Eccesso osservati-attesi", "Solo giorni di ondata, baseline a tendenza",
              on_t$eccesso, on_t$ecc_inf, on_t$ecc_sup, "65 giorni su 123; il numero più solido"),
   ba[, .(famiglia = "Controllo indipendente (tassi per età)", stima = paste("Tassi di riferimento:", rif),
-         valore = ecc_MA, inf = NA_real_, sup = NA_real_, nota = "Revisore, senza modello")],
+         valore = ecc_MA, inf = NA_real_, sup = NA_real_, nota = "Senza modello")],
   data.table("Modello decessi-temperature", "Curva del solo 2026, stagionalità comune",
              dl("curva_2026")$an, dl("curva_2026")$an_lo, dl("curva_2026")$an_hi,
              "Intervallo: solo errore di campionamento"),

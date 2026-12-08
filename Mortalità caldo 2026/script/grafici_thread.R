@@ -230,15 +230,13 @@ p4 <- ggplot(fa, aes(an_tmean, ecc)) +
 ggsave("output/thread/04_estati_a_confronto.png", p4, width = 9, height = 6.5, dpi = 220, bg = "white")
 
 # ---- 05 Rischio da caldo stimato estate per estate ---------------------------------
-# Revisione avversaria del 2/12/2026 (revisione/rev_dlnm/placebo.R): la stessa specifica
-# di curva_2026 applicata a ogni estate (curva propria dell'anno, stagionalità comune).
+# La stessa specifica di curva_2026 applicata a ogni estate (curva propria dell'anno,
+# stagionalità comune): tabella di 14_curve_per_estate.R.
 # Rischio cumulato su lag 0-21 al 99° percentile (29,0°) rispetto alla mediana (22,4°).
 # 2011 e 2016 non sono stimabili (intervalli enormi), il 2020 è fuori dal campione.
 
-ra <- bind_rows(
-  read_csv("revisione/rev_dlnm/placebo_pl_a2025.csv", show_col_types = FALSE),
-  read_csv("revisione/rev_dlnm/placebo_repro.csv", show_col_types = FALSE)) |>
-  filter(curva == "anno", pct == 99, !Y %in% c(2011, 2016)) |>
+ra <- read_csv("output/curve_rischio_per_estate.csv", show_col_types = FALSE) |>
+  filter(curva == "anno", pct == 99) |>
   transmute(anno = Y, ecc = 100 * (rr - 1), lo = 100 * (lo - 1), hi = 100 * (hi - 1),
             col = ifelse(anno >= 2024, COL_ROSSO, COL_NERO))
 stopifnot(nrow(ra) == 13, 2026 %in% ra$anno)

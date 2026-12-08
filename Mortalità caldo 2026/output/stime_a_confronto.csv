@@ -3,12 +3,12 @@ Eccesso osservati-attesi,Baseline a tendenza (progetto),6301,-3044,15588,Interva
 Eccesso osservati-attesi,Calibrazione parziale sulla primavera (pendenza stimata),8835,-1670,19339,"Intervallo: solo errore della regressione primavera-estate, 9 anni"
 Eccesso osservati-attesi,Calibrazione piena sulla primavera (pendenza 1),11765,2880,21101,Non validata sugli anni passati: limite superiore
 Eccesso osservati-attesi,"Solo giorni di ondata, baseline a tendenza",7482,1981,12982,65 giorni su 123; il numero più solido
-Controllo indipendente (tassi per età),Tassi di riferimento: 2023-25,1900,,,"Revisore, senza modello"
-Controllo indipendente (tassi per età),Tassi di riferimento: 2025,7263,,,"Revisore, senza modello"
-Controllo indipendente (tassi per età),Tassi di riferimento: 2024,-2814,,,"Revisore, senza modello"
-Controllo indipendente (tassi per età),Tassi di riferimento: 2023,-175,,,"Revisore, senza modello"
-Controllo indipendente (tassi per età),Tassi di riferimento: 2024-25,3186,,,"Revisore, senza modello"
-Controllo indipendente (tassi per età),Tassi di riferimento: 2023-25+trend lineare 3 anni,9417,,,"Revisore, senza modello"
+Controllo indipendente (tassi per età),Tassi di riferimento: 2023-25,1900,,,Senza modello
+Controllo indipendente (tassi per età),Tassi di riferimento: 2025,7263,,,Senza modello
+Controllo indipendente (tassi per età),Tassi di riferimento: 2024,-2814,,,Senza modello
+Controllo indipendente (tassi per età),Tassi di riferimento: 2023,-175,,,Senza modello
+Controllo indipendente (tassi per età),Tassi di riferimento: 2024-25,3186,,,Senza modello
+Controllo indipendente (tassi per età),Tassi di riferimento: 2023-25+trend lineare 3 anni,9417,,,Senza modello
 Modello decessi-temperature,"Curva del solo 2026, stagionalità comune",11289,9651,12731,Intervallo: solo errore di campionamento
 Modello decessi-temperature,"Curva del solo 2026, stagionalità propria del 2026 (4-6 gdl)",4414,4211,4618,"Media, minimo e massimo tra 4 e 6 gdl: non è un intervallo statistico; 10.722 con 8 gdl"
 Modello decessi-temperature,Curva 2011-2026 (specifica principale),19640,19049,20227,Sovrastima i decessi osservati di luglio e agosto
