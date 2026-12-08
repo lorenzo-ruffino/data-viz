@@ -17,7 +17,9 @@
 library(data.table)
 library(arrow)
 
-setwd("/Users/lorenzoruffino/Documents/Progetti/data-viz/Mortalità caldo 2026")
+# Da lanciare dalla cartella del progetto (data-viz/Mortalità caldo 2026):
+#   Rscript script/03_scarica_popolazione.R
+stopifnot("Lanciare dalla cartella del progetto" = file.exists("script/dlnm_funzioni.R"))
 dir_pop <- "input/istat_popolazione"
 dir.create(dir_pop, showWarnings = FALSE)
 

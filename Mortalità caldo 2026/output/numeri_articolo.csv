@@ -1,0 +1,17 @@
+voce,valore,inf,sup,nota
+"Scarto della temperatura media dalla norma 2011-2025, maggio-agosto 2026 (gradi)",2.16,,,""
+"Scarto della temperatura media dalla norma 2011-2025, maggio-agosto 2022 (gradi)",1.62,,,""
+"Giorni del 2026 sopra la norma, su 123",106,,,"105 con il dato arrotondato a un decimale; i giorni entro 0,05 gradi dalla norma sono 2"
+"Posto del 2026 tra le estati dal 2011, per temperatura media",1,,,""
+"Decessi in più nei giorni di ondata, date dell'articolo",7482,,,"65 giorni; con le regole automatiche da 6.630 a 7.738 (dal 7 al 8,1 per cento)"
+Decessi in più al giorno nei giorni di ondata,115.11,,,""
+"Giorni di ondata con anomalia sotto 2,5 gradi",8,,,21/05 22/05 07/07 10/07 11/07 12/07 19/07 28/07
+"Decessi in più tra il 20 e il 23 luglio, fuori dalle ondate",716.4,,,Il caldo dura qualche giorno in più nelle Isole e al Sud
+"Decessi registrati, maggio-agosto 2026",210440,,,Dato Istat al 30/9/2026
+"Decessi corretti per la completezza, maggio-agosto 2026",211844.2,,,""
+Decessi registrati nei giorni di ondata,114952,,,""
+Decessi corretti per la completezza nei giorni di ondata,115759.6,,,""
+"Decessi in più per grado di anomalia, giorni di maggio-agosto 2026 (per cento)",2.39,1.96,2.83,"Quasi-Poisson sui 123 giorni, osservati corretti rispetto all'atteso"
+"Province con decessi sopra l'atteso nei giorni di ondata, su 110",96,,,""
+Province: decessi in più per grado di anomalia nei giorni di ondata (per cento),1.5,0.6,2.41,Correlazione pesata per i decessi attesi: 0.30
+"Province: lo stesso, dentro le ripartizioni (per cento)",0.26,-1.45,1.99,Con effetti fissi di ripartizione la relazione non si distingue da zero: il gradiente è tra aree del paese

@@ -11,7 +11,10 @@
 #         output/mmt_provincia.csv, output/curve_esposizione_risposta.csv,
 #         output/meta_regressione.csv
 
-source("/Users/lorenzoruffino/Documents/Progetti/data-viz/Mortalità caldo 2026/script/dlnm_funzioni.R")
+# Da lanciare dalla cartella del progetto (data-viz/Mortalità caldo 2026):
+#   Rscript script/11_dlnm_meta.R
+stopifnot("Lanciare dalla cartella del progetto" = file.exists("script/dlnm_funzioni.R"))
+source("script/dlnm_funzioni.R")
 
 ana <- carica_anagrafica()
 specs <- c(list(principale = spec_base), SPEC_STRATI, SPEC_SENS)
@@ -128,9 +131,10 @@ curva_area <- function(mm, prov_sel, area, spec_nome = "principale", periodo = "
 curve <- list(curva_area(mp$m_red, ana$cod_prov, "Italia"))
 for (a in unique(ana$macroarea)) curve[[length(curve) + 1]] <- curva_area(mp$m_red, ana[macroarea == a, cod_prov], a)
 # curve recenti e passate dei modelli con rischio variabile nel tempo
-for (nm in c("tv_lin", "tv_post")) {
+for (nm in c("tv_lin", "tv_post", "curva_2026")) {
   mt <- readRDS(file.path(DIR_DLNM, sprintf("meta_%s.rds", nm)))
-  per <- if (nm == "tv_lin") c("2026", "2011") else c("2023-2026", "2011-2019")
+  per <- switch(nm, tv_lin = c("2026", "2011"), tv_post = c("2023-2026", "2011-2019"),
+                curva_2026 = c("2026", "2011-2025"))
   curve[[length(curve) + 1]] <- curva_area(mt$m_red, ana$cod_prov, "Italia", nm, per[1])
   curve[[length(curve) + 1]] <- curva_area(mt$m_prima, ana$cod_prov, "Italia", nm, per[2])
 }

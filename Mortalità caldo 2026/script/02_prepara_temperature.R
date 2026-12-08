@@ -32,8 +32,10 @@ library(sf)
 library(ncdf4)
 library(Matrix)
 
-RADICE <- "/Users/lorenzoruffino/Documents/Progetti/data-viz"
-setwd(file.path(RADICE, "Mortalità caldo 2026"))
+# Da lanciare dalla cartella del progetto (data-viz/Mortalità caldo 2026):
+#   Rscript script/02_prepara_temperature.R
+stopifnot("Lanciare dalla cartella del progetto" = file.exists("script/dlnm_funzioni.R"))
+RADICE <- ".."   # cartella del repository data-viz (confini e griglie di altri progetti)
 
 DIR_NC     <- file.path(RADICE, "Temperature Copernicus/input/nc/italia_orari")
 CELLE_CSV  <- file.path(RADICE, "Temperature Copernicus/input/geo/celle_griglia.csv")

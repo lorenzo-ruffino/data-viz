@@ -1,11 +1,11 @@
 # Revisioni dei dati provvisori: stessi giorni in rilasci Istat successivi.
 #
 # Input:  input/istat_rilasci_precedenti/<rilascio>/comuni_giornaliero_*.csv
-#         input/istat/comuni_giornaliero_30giugno26.csv (rilascio 25/8/2026)
+#         input/istat/comuni_giornaliero_30settembre26.csv (rilascio 16/11/2026)
 # Output: output/qualita_rilasci_giornaliero.csv  decessi giornalieri Italia per rilascio
 #         output/qualita_rilasci_revisioni.csv    revisione per finestra prima della data di chiusura
 #         output/qualita_revisione_eta_dato.csv   revisione per età del dato al rilascio (giorni)
-#         output/qualita_fattori_giugno2026.csv   fattore di correzione proposto per giorno, giugno 2026
+#         output/qualita_fattori_2026.csv         fattore di correzione proposto per giorno, aprile-settembre 2026
 #         output/qualita_fattori_regione.csv      moltiplicatore regionale della revisione
 #
 # Per ogni rilascio precedente si confrontano gli ultimi giorni coperti con gli stessi
@@ -14,15 +14,21 @@
 
 library(data.table)
 
-setwd("/Users/lorenzoruffino/Documents/Progetti/data-viz/Mortalità caldo 2026")
+# Da lanciare dalla cartella del progetto (data-viz/Mortalità caldo 2026):
+#   Rscript script/05_confronto_rilasci.R
+stopifnot("Lanciare dalla cartella del progetto" = file.exists("script/dlnm_funzioni.R"))
 
 rilasci <- data.table(
-  rilascio = c("2025-08-05", "2026-03-31", "2026-05-14", "2026-08-25"),
-  chiusura = as.IDate(c("2025-06-30", "2025-12-31", "2026-03-31", "2026-06-30")),
+  rilascio = c("2025-08-05", "2025-12-18", "2026-03-31", "2026-05-14", "2026-08-25", "2026-11-16"),
+  chiusura = as.IDate(c("2025-06-30", "2025-09-30", "2025-12-31", "2026-03-31", "2026-06-30", "2026-09-30")),
   file = c("input/istat_rilasci_precedenti/rilascio_2025-08-05_dati_al_2025-06-30/comuni_giornaliero_30giugno25.csv",
+           "input/istat_rilasci_precedenti/rilascio_2025-12-18_dati_al_2025-09-30/comuni_giornaliero_30settembre25.csv",
            "input/istat_rilasci_precedenti/rilascio_2026-03-31_dati_al_2025-12-31/comuni_giornaliero_31dicembre25.csv",
            "input/istat_rilasci_precedenti/rilascio_2026-05-14_dati_al_2026-03-31/comuni_giornaliero_31marzo26.csv",
-           "input/istat/comuni_giornaliero_30giugno26.csv"))
+           "input/istat_rilasci_precedenti/rilascio_2026-08-25_dati_al_2026-06-30/comuni_giornaliero_30giugno26.csv",
+           "input/istat/comuni_giornaliero_30settembre26.csv"))
+NR <- nrow(rilasci)
+ULTIMO <- rilasci$rilascio[NR]
 
 leggi <- function(f, chiusura) {
   h <- names(fread(f, nrows = 0))
@@ -44,11 +50,11 @@ giorn <- rbindlist(lapply(seq_len(nrow(rilasci)), function(i)
   ris[[i]]$naz[, rilascio := rilasci$rilascio[i]]))
 fwrite(giorn, "output/qualita_rilasci_giornaliero.csv")
 
-ultimo <- giorn[rilascio == "2026-08-25", .(data, n_ultimo = n)]
+ultimo <- giorn[rilascio == ULTIMO, .(data, n_ultimo = n)]
 # per i rilasci successivi a quello in esame, il confronto più aggiornato disponibile
-riv <- rbindlist(lapply(1:3, function(i) {
+riv <- rbindlist(lapply(seq_len(NR - 1), function(i) {
   prec <- giorn[rilascio == rilasci$rilascio[i]]
-  succ <- giorn[rilascio %in% rilasci$rilascio[(i + 1):4]]
+  succ <- giorn[rilascio %in% rilasci$rilascio[(i + 1):NR]]
   rbindlist(lapply(unique(succ$rilascio), function(r) {
     x <- merge(prec, succ[rilascio == r, .(data, n_dopo = n)], by = "data")
     x[, giorni_da_chiusura := as.integer(rilasci$chiusura[i] - data)]
@@ -67,9 +73,9 @@ print(riv, digits = 4)
 fwrite(riv, "output/qualita_rilasci_revisioni.csv")
 
 # giorno per giorno negli ultimi 10 giorni di ciascun rilascio
-for (i in 1:3) {
+for (i in seq_len(NR - 1)) {
   x <- merge(giorn[rilascio == rilasci$rilascio[i], .(data, prima = n)],
-             giorn[rilascio %in% rilasci$rilascio[(i + 1):4]] |>
+             giorn[rilascio %in% rilasci$rilascio[(i + 1):NR]] |>
                dcast(data ~ rilascio, value.var = "n"), by = "data")
   cat("\nRilascio", rilasci$rilascio[i], "- ultimi 10 giorni\n")
   print(tail(x, 10))
@@ -85,8 +91,9 @@ cop <- rbindlist(lapply(seq_len(nrow(rilasci)), function(i) {
 print(cop)
 
 # Revisione per età del dato al rilascio (giorni tra data di decesso e rilascio) --------
-# confronto dei rilasci del 5/8/2025 e del 14/5/2026 con quello del 25/8/2026
-x <- giorn[rilascio %in% c("2025-08-05", "2026-05-14")][ultimo, on = "data", nomatch = 0]
+# confronto dei rilasci del 5/8/2025, 18/12/2025, 14/5/2026 e 25/8/2026 con l'ultimo (16/11/2026)
+RIF <- c("2025-08-05", "2025-12-18", "2026-05-14", "2026-08-25")
+x <- giorn[rilascio %in% RIF][ultimo, on = "data", nomatch = 0]
 x[, eta_dato := as.integer(as.IDate(rilascio) - data)]
 x <- x[eta_dato <= 200]
 x[, classe := cut(eta_dato, c(35, 42, 49, 56, 63, 70, 77, 84, 91, 105, 120, 150, 200))]
@@ -96,23 +103,24 @@ setorder(rev_eta, rilascio, classe)
 print(dcast(rev_eta, classe ~ rilascio, value.var = "revisione_pct"), digits = 3)
 fwrite(rev_eta, "output/qualita_revisione_eta_dato.csv")
 
-# curva liscia della revisione (due rilasci insieme) e fattore per i giorni di giugno 2026
+# curva liscia della revisione e fattore per i giorni di aprile-settembre 2026.
+# Escluso il rilascio del 18/12/2025: la sua coda fu rivista dell'8% con la
+# chiusura annuale (vedi 20_completezza.R), che nel rilascio attuale non si vede.
 x[, rev := n_ultimo / n - 1]
-mod <- loess(rev ~ eta_dato, data = x, weights = n, span = 0.5)
-giu26 <- data.table(data = seq(as.IDate("2026-06-01"), as.IDate("2026-06-30"), by = 1))
-giu26[, eta_dato := as.integer(as.IDate("2026-08-25") - data)]
-giu26[, fattore := 1 + predict(mod, newdata = giu26)]
-giu26 <- giorn[rilascio == "2026-08-25", .(data, n)][giu26, on = "data"]
-giu26[, n_corretto := n * fattore]
-print(giu26, digits = 4)
-cat("Giugno 2026: osservati", giu26[, sum(n)], "- corretti", round(giu26[, sum(n_corretto)]),
-    sprintf("(+%.1f%%)\n", 100 * (giu26[, sum(n_corretto) / sum(n)] - 1)))
-fwrite(giu26, "output/qualita_fattori_giugno2026.csv")
+mod <- loess(rev ~ eta_dato, data = x[rilascio != "2025-12-18"], weights = n, span = 0.5)
+g26 <- data.table(data = seq(as.IDate("2026-04-01"), as.IDate("2026-09-30"), by = 1))
+g26[, eta_dato := as.integer(as.IDate(ULTIMO) - data)]
+g26[, fattore := 1 + pmax(0, predict(mod, newdata = data.frame(eta_dato = pmin(eta_dato, 200))))]
+g26 <- giorn[rilascio == ULTIMO, .(data, n)][g26, on = "data"]
+g26[, n_corretto := n * fattore]
+print(g26[, .(n = sum(n), n_corretto = round(sum(n_corretto)), fattore_medio = sum(n_corretto) / sum(n)),
+          by = .(mese = month(data))], digits = 4)
+fwrite(g26, "output/qualita_fattori_2026.csv")
 
 # Moltiplicatore regionale: revisione regionale / nazionale, dati con età 42-120 giorni
-reg <- rbindlist(lapply(c(1, 3), function(i)
+reg <- rbindlist(lapply(match(RIF, rilasci$rilascio), function(i)
   ris[[i]]$reg[, rilascio := rilasci$rilascio[i]]))
-reg_u <- ris[[4]]$reg[, .(cod_reg, data, n_ultimo = n)]
+reg_u <- ris[[NR]]$reg[, .(cod_reg, data, n_ultimo = n)]
 reg <- reg[reg_u, on = .(cod_reg, data), nomatch = 0]
 reg[, eta_dato := as.integer(as.IDate(rilascio) - data)]
 reg <- reg[eta_dato %between% c(42, 120)]

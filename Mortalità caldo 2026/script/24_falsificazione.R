@@ -17,12 +17,19 @@
 library(data.table)
 library(arrow)
 
-setwd("/Users/lorenzoruffino/Documents/Progetti/data-viz/Mortalità caldo 2026")
+# Da lanciare dalla cartella del progetto (data-viz/Mortalità caldo 2026):
+#   Rscript script/24_falsificazione.R
+stopifnot("Lanciare dalla cartella del progetto" = file.exists("script/dlnm_funzioni.R"))
 
-FIN <- data.table(periodo = c("21-29 maggio", "1-16 giugno", "17-30 giugno", "giugno",
-                              "15 maggio-30 giugno"),
-                  md0 = c("05-21", "06-01", "06-17", "06-01", "05-15"),
-                  md1 = c("05-29", "06-16", "06-30", "06-30", "06-30"))
+FIN <- data.table(periodo = c("ondata 21 maggio-1 giugno", "ondata 17 giugno-1 luglio",
+                              "ondata 7-19 luglio", "ondata 28 luglio-16 agosto", "ondata 27-31 agosto",
+                              "2-16 giugno", "20-27 luglio", "17-26 agosto",
+                              "maggio", "giugno", "luglio", "agosto", "maggio-agosto"),
+                  md0 = c("05-21", "06-17", "07-07", "07-28", "08-27", "06-02", "07-20", "08-17",
+                          "05-01", "06-01", "07-01", "08-01", "05-01"),
+                  md1 = c("06-01", "07-01", "07-19", "08-16", "08-31", "06-16", "07-27", "08-26",
+                          "05-31", "06-30", "07-31", "08-31", "08-31"))
+ONDATE_F <- grep("^ondata", FIN$periodo, value = TRUE)
 
 bt <- as.data.table(read_parquet("input/derivati/backtest_strato_giorno.parquet"))
 bt <- bt[startsWith(prova, "loyo")]
@@ -76,9 +83,9 @@ calde <- anni[anno < 2026 & an_tmean >= 2]
 cat("Finestre degli anni passati con anomalia >= 2 °C:", nrow(calde),
     " O/E medio:", round(calde[, sum(oss) / sum(atteso)], 3), "\n")
 
-# relazione tra anni: O/E nazionale e anomalia (17-30 giugno e 21-29 maggio insieme)
+# relazione tra anni: O/E nazionale e anomalia (le finestre delle ondate e delle pause insieme)
 m_anni <- glm(oss ~ an_tmean + periodo, offset = log(atteso), family = quasipoisson(),
-              data = anni[anno < 2026 & periodo %in% c("21-29 maggio", "17-30 giugno", "1-16 giugno")])
+              data = anni[anno < 2026 & periodo %in% c(ONDATE_F, "2-16 giugno", "20-27 luglio", "17-26 agosto")])
 cat("Tra anni (2014-2025): variazione O/E per °C =",
     round(100 * (exp(coef(m_anni)[["an_tmean"]]) - 1), 2), "%\n")
 

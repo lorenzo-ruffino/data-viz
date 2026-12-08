@@ -1,7 +1,8 @@
 # Dose-risposta geografica: l'eccesso relativo per provincia è più alto dove
 # ha fatto più caldo?
 #
-# Per ogni provincia e periodo (21-29 maggio, 17-30 giugno 2026):
+# Per ogni provincia e periodo (le cinque ondate di calore del 2026, gli
+# intervalli tra le ondate e l'intera stagione maggio-agosto):
 #   - O/E da 22_eccesso.R (osservati corretti per completezza);
 #   - anomalia di tmean, tmax e tmin rispetto alla media degli stessi giorni
 #     2011-2025 (ERA5-Land, media pesata per popolazione);
@@ -23,15 +24,25 @@ library(ggplot2)
 library(showtext)
 library(ggrepel)
 
-setwd("/Users/lorenzoruffino/Documents/Progetti/data-viz/Mortalità caldo 2026")
+# Da lanciare dalla cartella del progetto (data-viz/Mortalità caldo 2026):
+#   Rscript script/23_geografia.R
+stopifnot("Lanciare dalla cartella del progetto" = file.exists("script/dlnm_funzioni.R"))
 
 font_add_google("Source Sans 3", "Source Sans Pro")
 showtext_auto()
 showtext_opts(dpi = 300)
 
-PER <- data.table(periodo = c("21-29 maggio", "17-30 giugno", "1-16 giugno"),
-                  inizio = as.IDate(c("2026-05-21", "2026-06-17", "2026-06-01")),
-                  fine = as.IDate(c("2026-05-29", "2026-06-30", "2026-06-16")))
+PER <- data.table(periodo = c("ondata 21 maggio-1 giugno", "ondata 17 giugno-1 luglio",
+                              "ondata 7-19 luglio", "ondata 28 luglio-16 agosto", "ondata 27-31 agosto",
+                              "2-16 giugno", "20-27 luglio", "17-26 agosto", "maggio-agosto",
+                              "21-29 maggio", "17-30 giugno"),
+                  inizio = as.IDate(c("2026-05-21", "2026-06-17", "2026-07-07", "2026-07-28", "2026-08-27",
+                                      "2026-06-02", "2026-07-20", "2026-08-17", "2026-05-01",
+                                      "2026-05-21", "2026-06-17")),
+                  fine = as.IDate(c("2026-06-01", "2026-07-01", "2026-07-19", "2026-08-16", "2026-08-31",
+                                    "2026-06-16", "2026-07-27", "2026-08-26", "2026-08-31",
+                                    "2026-05-29", "2026-06-30")))
+GRAF_PER <- c("ondata 17 giugno-1 luglio", "ondata 28 luglio-16 agosto")
 
 ecc <- fread("output/eccesso_province.csv")
 tp <- as.data.table(read_parquet("input/derivati/giorni_caldi_provincia.parquet"))
@@ -90,6 +101,18 @@ modelli <- rbindlist(lapply(PER$periodo, function(pp) {
 setcolorder(modelli, "periodo")
 fwrite(modelli[, lapply(.SD, function(v) if (is.double(v)) signif(v, 4) else v)],
        "output/geografia_modelli.csv")
+# tutte le ondate insieme: una osservazione per provincia e ondata, effetto fisso dell'ondata
+ond <- geo[startsWith(periodo, "ondata")]
+m_pool <- glm(oss ~ periodo + an_tmean, offset = log(atteso), family = quasipoisson(), data = ond)
+cfp <- summary(m_pool)$coefficients["an_tmean", ]
+modelli <- rbind(modelli, data.table(periodo = "ondate insieme (effetto fisso dell'ondata)",
+                                     variabile = "an_tmean", effetti_fissi_ripartizione = FALSE,
+                                     osservati = "corretti", var_perc = 100 * (exp(cfp[1]) - 1),
+                                     inf = 100 * (exp(cfp[1] - 1.96 * cfp[2]) - 1),
+                                     sup = 100 * (exp(cfp[1] + 1.96 * cfp[2]) - 1), p_valore = cfp[4],
+                                     dispersione = summary(m_pool)$dispersion, oe_a_zero = NA_real_))
+fwrite(modelli[, lapply(.SD, function(v) if (is.double(v)) signif(v, 4) else v)],
+       "output/geografia_modelli.csv")
 print(modelli, digits = 3)
 
 cat("\nCorrelazioni (pesate per l'atteso) tra O/E e anomalie:\n")
@@ -111,8 +134,8 @@ print(geo[, .(an_media = round(weighted.mean(an_tmean, atteso), 2),
 
 # ---- Grafico ---------------------------------------------------------------------
 
-g <- geo[periodo %in% c("21-29 maggio", "17-30 giugno")]
-g[, periodo := factor(periodo, levels = c("21-29 maggio", "17-30 giugno"))]
+g <- geo[periodo %in% GRAF_PER]
+g[, periodo := factor(sub("^ondata ", "Ondata ", periodo), levels = sub("^ondata ", "Ondata ", GRAF_PER))]
 rette <- g[, {
   m <- glm(oss ~ an_tmean, offset = log(atteso), family = quasipoisson())
   xs <- seq(min(an_tmean), max(an_tmean), length.out = 50)
@@ -133,7 +156,7 @@ p <- ggplot(g, aes(an_tmean, 100 * (oe - 1))) +
   scale_y_continuous(labels = function(x) paste0(ifelse(x > 0, "+", ""), x, "%")) +
   scale_x_continuous(labels = scales::label_number(decimal.mark = ",", style_positive = "plus",
                                                     suffix = "°")) +
-  labs(title = "Dove ha fatto più caldo i morti in più sono stati di più",
+  labs(title = "Tra le province il legame con il caldo si vede a giugno, non ad agosto",
        subtitle = paste0("Scarto tra decessi osservati e attesi per provincia e anomalia della temperatura media\n",
                          "rispetto agli stessi giorni 2011-2025; area dei cerchi proporzionale ai decessi attesi"),
        x = "Anomalia della temperatura media", y = NULL,

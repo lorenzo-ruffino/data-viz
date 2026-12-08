@@ -4,7 +4,10 @@
 #
 # Output: input/derivati/dlnm/primo_stadio_<nome>.rds
 
-source("/Users/lorenzoruffino/Documents/Progetti/data-viz/Mortalità caldo 2026/script/dlnm_funzioni.R")
+# Da lanciare dalla cartella del progetto (data-viz/Mortalità caldo 2026):
+#   Rscript script/10_dlnm_primo_stadio.R
+stopifnot("Lanciare dalla cartella del progetto" = file.exists("script/dlnm_funzioni.R"))
+source("script/dlnm_funzioni.R")
 
 dec  <- carica_decessi()
 temp <- carica_temperature()

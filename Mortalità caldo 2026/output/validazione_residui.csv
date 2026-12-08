@@ -1,7 +1,7 @@
 indicatore,valore
-dispersione mediana,1.03149120567767
-dispersione min,0.931812777042675
-dispersione max,1.95960186587826
-PACF lag1 mediana,-0.0106109208608228
-PACF lag1 max,0.128729461270243
-PACF lag7 mediana,-0.0133777074857722
+dispersione mediana,1.03359235194247
+dispersione min,0.934278029164342
+dispersione max,1.93824803922073
+PACF lag1 mediana,-0.00738451997455524
+PACF lag1 max,0.157430029936006
+PACF lag7 mediana,-0.00965210749698715

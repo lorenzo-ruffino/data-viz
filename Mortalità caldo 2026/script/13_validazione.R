@@ -4,14 +4,17 @@
 #   2. residui, sovradispersione, autocorrelazione; osservati e predetti per la
 #      serie nazionale 2026 (nel campione e fuori campione: modello stimato sul
 #      2011-2025 e proiettato sul 2026 con l'effetto anno del 2025);
-#   3. sensibilità della stima di giugno 2026 e 15 maggio-30 giugno;
+#   3. sensibilità della stima di maggio-agosto 2026, per mese e per le ondate;
 #   4. harvesting: lag 0-3 contro 0-21 e scomposizione dei decessi attribuibili
-#      per giorno di esposizione (quanto del picco di fine maggio è "restituito"
-#      a inizio giugno).
+#      per giorno di esposizione (quanta parte dei morti di ogni ondata è
+#      "restituita" nelle settimane successive).
 #
 # Output: output/validazione_*.csv, output/harvesting_*.csv, output/diagnostica/*.png
 
-source("/Users/lorenzoruffino/Documents/Progetti/data-viz/Mortalità caldo 2026/script/dlnm_funzioni.R")
+# Da lanciare dalla cartella del progetto (data-viz/Mortalità caldo 2026):
+#   Rscript script/13_validazione.R
+stopifnot("Lanciare dalla cartella del progetto" = file.exists("script/dlnm_funzioni.R"))
+source("script/dlnm_funzioni.R")
 suppressPackageStartupMessages(library(ggplot2))
 
 ana  <- carica_anagrafica()
@@ -19,6 +22,24 @@ dec  <- carica_decessi()
 temp <- carica_temperature()
 tab  <- fread(file.path(DIR_OUT, "attribuibili_periodi.csv"))
 sens <- fread(file.path(DIR_OUT, "attribuibili_sensibilita.csv"))
+
+d <- as.IDate
+# fasi dell'estate 2026: ondate di calore e intervalli tra un'ondata e l'altra
+ONDATE <- data.table(nome = c("21 mag-1 giu", "17 giu-1 lug", "7-19 lug", "28 lug-16 ago", "27-31 ago"),
+                     inizio = d(c("2026-05-21", "2026-06-17", "2026-07-07", "2026-07-28", "2026-08-27")),
+                     fine = d(c("2026-06-01", "2026-07-01", "2026-07-19", "2026-08-16", "2026-08-31")))
+fase <- function(x) {
+  out <- rep(NA_character_, length(x))
+  for (i in seq_len(nrow(ONDATE))) out[x >= ONDATE$inizio[i] & x <= ONDATE$fine[i]] <- paste("ondata", ONDATE$nome[i])
+  pause <- data.table(nome = c("1-20 mag", "2-16 giu", "2-6 lug", "20-27 lug", "17-26 ago"),
+                      inizio = d(c("2026-05-01", "2026-06-02", "2026-07-02", "2026-07-20", "2026-08-17")),
+                      fine = d(c("2026-05-20", "2026-06-16", "2026-07-06", "2026-07-27", "2026-08-26")))
+  for (i in seq_len(nrow(pause))) out[x >= pause$inizio[i] & x <= pause$fine[i]] <- pause$nome[i]
+  out[x < d("2026-05-01")] <- "prima del 1 mag"
+  out
+}
+ORDINE_FASI <- c("prima del 1 mag", "1-20 mag", "ondata 21 mag-1 giu", "2-16 giu", "ondata 17 giu-1 lug", "2-6 lug",
+                 "ondata 7-19 lug", "20-27 lug", "ondata 28 lug-16 ago", "17-26 ago", "ondata 27-31 ago")
 
 tema <- theme_minimal(base_size = 11) +
   theme(panel.grid.minor = element_blank(), plot.title = element_text(face = "bold"))
@@ -36,8 +57,8 @@ lett <- data.table(
   stima_letteratura = c(18010, 18801, 12743, 13790, 19038))
 val <- sens[tipo == "caldo" & periodo %in% c("2022 giu-ago", "2023 giu-ago", "2024 giu-ago",
                                              "2025 giu-ago", "2025 giugno", "2025 luglio",
-                                             "2019 giu-ago") &
-              specifica %in% c("principale", "lag10", "tv_lin", "tv_post", "covid_20_22", "senza_2026"),
+                                             "2019 giu-ago", "2026 giu-ago", "2026 mag-ago") &
+              specifica %in% c("principale", "lag10", "tv_lin", "tv_post", "covid_20_22", "senza_2026", "curva_2026"),
             .(specifica, periodo, decessi, an, an_lo, an_hi)]
 val <- merge(val, lett, by = "periodo", all.x = TRUE, allow.cartesian = TRUE)
 fwrite(val, file.path(DIR_OUT, "validazione_estati.csv"))
@@ -87,7 +108,7 @@ g <- ggplot(naz, aes(tmean, 100 * res_rel)) + geom_hline(yintercept = 0) +
   labs(title = "Residui nazionali contro la temperatura media nazionale", x = "°C", y = "%")
 salva(g, "residui_vs_temperatura.png", 7, 4.5)
 
-# Fuori campione: modello senza 2026, predizione di maggio-giugno 2026 con
+# Fuori campione: modello senza 2026, predizione di maggio-agosto 2026 con
 # l'effetto anno del 2025
 spec_oos <- SPEC_SENS$senza_2026
 dec_tot <- decessi_strato(dec)
@@ -103,7 +124,7 @@ pred_oos <- rbindlist(mclapply(sort(unique(dec_tot$cod_prov)), function(p) {
   nd <- dp[data >= as.IDate("2026-05-01") & data <= DATA_FINE]
   X2 <- matrice_lag(tp, spec_oos$tvar, nd$data, spec_oos$lag)
   cb2 <- crossbasis(X2, lag = spec_oos$lag, argvar = argvar, arglag = arglag)
-  # stessa base della stima (nodi calcolati su maggio-agosto, non su maggio-giugno)
+  # stessa base della stima (nodi calcolati su maggio-agosto)
   S2 <- predict(S, giorno_stagione(nd$data))
   colnames(S2) <- colnames(S)
   b <- coef(mod)
@@ -120,9 +141,10 @@ gi <- merge(gi, pred_oos[, .(predetti_fuori_campione = sum(pred_oos)), by = data
 fwrite(gi, file.path(DIR_OUT, "attribuibili_giornalieri_italia.csv"))
 cmp <- gi[, .(osservati = sum(osservati), predetti = sum(predetti),
               predetti_fuori_campione = sum(predetti_fuori_campione)),
-          by = .(periodo = fcase(data < as.IDate("2026-05-15"), "1-14 mag",
-                                 data <= as.IDate("2026-05-31"), "15-31 mag",
-                                 data <= as.IDate("2026-06-16"), "1-16 giu", default = "17-30 giu"))]
+          by = .(periodo = fase(data))]
+cmp <- rbind(cmp, gi[, .(osservati = sum(osservati), predetti = sum(predetti),
+                         predetti_fuori_campione = sum(predetti_fuori_campione)), by = .(mese = month(data))][
+  , .(periodo = paste("mese", mese), osservati, predetti, predetti_fuori_campione)])
 print(cmp)
 fwrite(cmp, file.path(DIR_OUT, "validazione_predetti_2026.csv"))
 cat("Correlazione giornaliera osservati-predetti (fuori campione):",
@@ -136,7 +158,7 @@ g <- ggplot(gl, aes(as.Date(data), value, colour = variable, linewidth = variabl
   scale_colour_manual(values = c("black", "steelblue", "darkorange", "firebrick", "darkgreen")) +
   scale_linewidth_manual(values = c(.7, .5, .5, .4, .4)) + tema +
   theme(legend.position = "bottom", legend.title = element_blank()) +
-  labs(title = "Decessi giornalieri in Italia, maggio-giugno 2026",
+  labs(title = "Decessi giornalieri in Italia, maggio-agosto 2026",
        subtitle = "osservati, predetti dal modello e attesi negli scenari controfattuali", x = NULL, y = NULL)
 salva(g, "osservati_predetti_2026.png", 10, 5.5)
 
@@ -163,7 +185,7 @@ salva(g, "mmp_province.png", 7, 4)
 
 # ---- 3. Sensibilità ------------------------------------------------------
 
-per_s <- c("2026 15 mag-30 giu", "2026 giugno", "2026 17-30 giu", "2026 21-29 mag")
+per_s <- c("2026 mag-ago", "2026 giugno", "2026 luglio", "2026 agosto", "2026 ondate (totale)")
 st <- sens[tipo %in% c("caldo", "anomalia") & periodo %in% per_s]
 fwrite(dcast(st, specifica + tipo ~ periodo, value.var = c("an", "an_lo", "an_hi")),
        file.path(DIR_OUT, "validazione_sensibilita.csv"))
@@ -177,7 +199,7 @@ salva(g, "sensibilita.png", 12, 8)
 # ---- 4. Harvesting -------------------------------------------------------
 
 harv1 <- sens[specifica %in% c("principale", "lag10", "lag3") & tipo == "caldo" &
-                periodo %in% c(per_s, "2026 6-14 giu", "2026 30 mag-16 giu", "2026 maggio")]
+                periodo %in% c(per_s, "2026 maggio", "2026 2-16 giu", grep("ondata", unique(sens$periodo), value = TRUE))]
 print(dcast(harv1, periodo ~ specifica, value.var = "an", fun.aggregate = function(x) round(x[1])))
 
 # Scomposizione per giorno di esposizione (specifica principale, BLUP completi):
@@ -229,21 +251,19 @@ somma_celle <- function(cond, tot) {
   }
   v
 }
-d <- as.IDate
-esp_mag <- function(e) e >= d("2026-05-21") & e <= d("2026-05-29")
-harv <- rbindlist(lapply(names(tot_l), function(sc) rbindlist(lapply(list(
-  list("esposizione 21-29 mag: decessi a lag 0-3", function(t, e, l) esp_mag(e) & l <= 3),
-  list("esposizione 21-29 mag: decessi a lag 4-21", function(t, e, l) esp_mag(e) & l >= 4),
-  list("esposizione 21-29 mag: totale netto (lag 0-21)", function(t, e, l) esp_mag(e)),
-  list("esposizione 21-29 mag: decessi entro il 29 mag", function(t, e, l) esp_mag(e) & t <= d("2026-05-29")),
-  list("esposizione 21-29 mag: decessi 30 mag-30 giu", function(t, e, l) esp_mag(e) & t > d("2026-05-29")),
-  list("decessi 6-14 giu da esposizioni fino al 29 mag", function(t, e, l) t >= d("2026-06-06") & t <= d("2026-06-14") & e <= d("2026-05-29")),
-  list("decessi 6-14 giu da esposizioni 30 mag-14 giu", function(t, e, l) t >= d("2026-06-06") & t <= d("2026-06-14") & e > d("2026-05-29")),
-  list("decessi 6-14 giu (tutte le esposizioni)", function(t, e, l) t >= d("2026-06-06") & t <= d("2026-06-14")),
-  list("esposizione 17-30 giu: decessi entro il 30 giu", function(t, e, l) e >= d("2026-06-17")),
-  list("esposizione 17-30 giu: solo lag 0-3", function(t, e, l) e >= d("2026-06-17") & l <= 3),
-  list("decessi 17-30 giu (tutte le esposizioni)", function(t, e, l) t >= d("2026-06-17"))
-), function(x) {
+voci <- unlist(lapply(seq_len(nrow(ONDATE)), function(i) {
+  a <- ONDATE$inizio[i]; b <- ONDATE$fine[i]; nm <- ONDATE$nome[i]
+  esp <- function(e) e >= a & e <= b
+  list(list(paste0("esposizione ", nm, ": decessi a lag 0-3"), function(t, e, l) esp(e) & l <= 3),
+       list(paste0("esposizione ", nm, ": decessi a lag 4-21"), function(t, e, l) esp(e) & l >= 4),
+       list(paste0("esposizione ", nm, ": totale netto (lag 0-21)"), function(t, e, l) esp(e)),
+       list(paste0("esposizione ", nm, ": decessi durante l'ondata"), function(t, e, l) esp(e) & t <= b),
+       list(paste0("esposizione ", nm, ": decessi dopo l'ondata"), function(t, e, l) esp(e) & t > b),
+       list(paste0("decessi durante l'ondata ", nm, " (tutte le esposizioni)"), function(t, e, l) t >= a & t <= b))
+}), recursive = FALSE)
+voci <- c(voci, lapply(c("2-16 giu", "2-6 lug", "20-27 lug", "17-26 ago"), function(ps)
+  list(paste0("decessi ", ps, " (tutte le esposizioni)"), function(t, e, l) fase(t) == ps)))
+harv <- rbindlist(lapply(names(tot_l), function(sc) rbindlist(lapply(voci, function(x) {
   v <- somma_celle(x[[2]], tot_l[[sc]])
   data.table(scenario = sc, voce = x[[1]], an = v[1], an_lo = quantile(v[-1], .025), an_hi = quantile(v[-1], .975))
 }))))
@@ -253,18 +273,17 @@ fwrite(harv1, file.path(DIR_OUT, "harvesting_lag.csv"))
 
 # per il grafico: decessi attribuibili per giorno di decesso, distinti per
 # finestra di esposizione
-fin <- function(e) fcase(e < d("2026-05-21"), "fino al 20 mag", e <= d("2026-05-29"), "21-29 mag",
-                         e < d("2026-06-17"), "30 mag-16 giu", default = "17-30 giu")
+fin <- function(e) { f <- fase(e); fifelse(grepl("^ondata", f), f, "fuori dalle ondate") }
 gd <- rbindlist(lapply(names(tot_l), function(sc) rbindlist(lapply(0:21, function(l)
   data.table(scenario = sc, data = date_m, esposizione = fin(date_m - l), an = tot_l[[sc]][[l + 1]][, 1])))))[
   , .(an = sum(an)), by = .(scenario, data, esposizione)]
-gd[, esposizione := factor(esposizione, levels = c("fino al 20 mag", "21-29 mag", "30 mag-16 giu", "17-30 giu"))]
+gd[, esposizione := factor(esposizione, levels = c("fuori dalle ondate", paste("ondata", ONDATE$nome)))]
 fwrite(gd, file.path(DIR_OUT, "harvesting_giornaliero.csv"))
 g <- ggplot(gd[data >= d("2026-05-15")], aes(as.Date(data), an, fill = esposizione)) + geom_hline(yintercept = 0) +
   geom_col(position = "stack", width = 1) + facet_wrap(~scenario, ncol = 1,
     labeller = as_labeller(c(caldo = "sopra l'MMT", anomalia = "rispetto alla climatologia 2011-2025"))) +
   tema + theme(legend.position = "bottom") +
-  scale_fill_manual(values = c("grey60", "darkorange", "steelblue", "firebrick")) +
+  scale_fill_manual(values = c("grey60", "darkorange", "steelblue", "firebrick", "purple", "darkgreen")) +
   labs(title = "Decessi attribuibili alla temperatura per giorno di decesso e periodo di esposizione",
        subtitle = "Italia, modello principale (lag 0-21); i valori negativi sono decessi anticipati (harvesting)",
        x = NULL, y = "decessi al giorno", fill = "esposizione")
@@ -287,11 +306,9 @@ ec <- merge(gp, fit[, .(cod_prov, data, fitted)], by = c("cod_prov", "data"))
 ec[, af := fifelse(n > 0, an_caldo / n, 0)]
 ec <- ec[, .(osservati = sum(n), predetti = sum(fitted),
              attesi_modello_senza_caldo = sum(fitted * (1 - af)), an_caldo = sum(an_caldo)),
-         by = .(periodo = fcase(data < as.IDate("2026-05-15"), "1-14 mag",
-                                data <= as.IDate("2026-05-20"), "15-20 mag",
-                                data <= as.IDate("2026-05-29"), "21-29 mag",
-                                data <= as.IDate("2026-06-16"), "30 mag-16 giu",
-                                default = "17-30 giu"))]
+         by = .(periodo = fase(data))]
+ec[, periodo := factor(periodo, levels = ORDINE_FASI)]
+setorder(ec, periodo)
 ec[, eccesso_osservato := osservati - attesi_modello_senza_caldo]
 print(ec)
 fwrite(ec, file.path(DIR_OUT, "validazione_eccesso_osservato_2026.csv"))

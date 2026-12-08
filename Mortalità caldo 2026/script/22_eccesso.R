@@ -34,7 +34,9 @@ library(data.table)
 library(arrow)
 library(readxl)
 
-setwd("/Users/lorenzoruffino/Documents/Progetti/data-viz/Mortalità caldo 2026")
+# Da lanciare dalla cartella del progetto (data-viz/Mortalità caldo 2026):
+#   Rscript script/22_eccesso.R
+stopifnot("Lanciare dalla cartella del progetto" = file.exists("script/dlnm_funzioni.R"))
 set.seed(626)
 
 sim <- readRDS("input/derivati/attesi_sim.rds")
@@ -42,7 +44,15 @@ strati <- sim$strati
 PERIODI <- sim$periodi
 B <- dim(sim$sim_periodo)[3]
 np <- nrow(PERIODI)
-FINE <- as.IDate("2026-06-30")
+FINE <- as.IDate("2026-09-30")
+ONDATE <- grep("^ondata ", PERIODI$periodo)
+# giorni (date o "mm-gg") di un periodo; i periodi senza estremi sono l'unione delle ondate
+in_periodo <- function(d, p) {
+  a <- PERIODI$inizio; b <- PERIODI$fine
+  if (inherits(d, "character")) { a <- format(a, "%m-%d"); b <- format(b, "%m-%d") }
+  if (is.na(a[p])) Reduce(`|`, lapply(ONDATE, function(o) d >= a[o] & d <= b[o]))
+  else d >= a[p] & d <= b[p]
+}
 
 comuni <- fread("input/derivati/comuni.csv", encoding = "Latin-1",
                 colClasses = list(character = "cod_comune"))
@@ -71,8 +81,7 @@ bt <- bt[startsWith(prova, "loyo")]
 bt[, md := format(data, "%m-%d")]
 bt <- prov[, .(cod_prov, cod_reg)][bt, on = "cod_prov"]
 err_anno <- rbindlist(lapply(seq_len(np), function(p) {
-  da <- format(PERIODI$inizio[p], "%m-%d"); a <- format(PERIODI$fine[p], "%m-%d")
-  x <- bt[md >= da & md <= a & !escluso]
+  x <- bt[in_periodo(md, p) & !escluso]
   naz <- x[, .(e = sum(oss) / sum(atteso) - 1, vp = sum(phi * atteso) / sum(atteso)^2), by = anno]
   reg <- x[, .(e = sum(oss) / sum(atteso) - 1, vp = sum(phi * atteso) / sum(atteso)^2),
            by = .(anno, cod_reg)]
@@ -110,7 +119,7 @@ sintesi <- function(w, oss_c, oss_r, p, livello, k = NULL) {
 }
 
 # atteso puntuale e phi per strato e periodo
-pred[, (PERIODI$periodo) := lapply(seq_len(np), function(p) data %between% c(PERIODI$inizio[p], PERIODI$fine[p]))]
+pred[, (PERIODI$periodo) := lapply(seq_len(np), function(p) in_periodo(data, p))]
 mu_pt <- as.matrix(pred[, lapply(PERIODI$periodo, function(pp) sum(atteso[get(pp)])), keyby = id][, -1])
 phi_s <- pred[, .(phi = phi[1]), keyby = id]$phi
 oss_pt  <- as.matrix(pred[, lapply(PERIODI$periodo, function(pp) sum(oss_c[get(pp)])), keyby = id][, -1])
@@ -161,7 +170,7 @@ giorni <- sim$giorni
 gg <- pred[, .(oss = sum(oss_c), oss_grezzi = sum(oss), atteso = sum(atteso),
                vn = sum(phi * atteso)), keyby = data]
 stopifnot(all(gg$data == giorni))
-sig_g <- err_anno[periodo == "15 maggio-30 giugno", sigma_naz]
+sig_g <- err_anno[periodo == "maggio-agosto", sigma_naz]
 Eb <- sim$sim_giorno["Italia", , ]
 yb <- Eb * (1 + sig_g * matrix(eps, nrow(Eb), B, byrow = TRUE)) +
   sqrt(gg$vn) * matrix(rnorm(length(Eb)), nrow(Eb))
@@ -196,14 +205,21 @@ es <- rbind(per_gruppi(strati, c("eta", "sesso"), "naz"),
             setnames(per_gruppi(strati, c("eta", "entrambi"), "naz"), "entrambi", "sesso"),
             setnames(per_gruppi(strati, c("tutte", "sesso"), "naz"), "tutte", "eta"))
 fwrite(arrot(es), "output/eccesso_eta_sesso.csv")
-cat("\nEtà x sesso, 17-30 giugno:\n")
-print(es[periodo == "17-30 giugno", .(eta, sesso, oss = round(oss), atteso = round(atteso),
+cat("\nEtà x sesso, maggio-agosto:\n")
+print(es[periodo == "maggio-agosto", .(eta, sesso, oss = round(oss), atteso = round(atteso),
                                       eccesso = round(eccesso), perc = round(ecc_perc, 1),
                                       inf = round(ecc_perc_inf, 1), sup = round(ecc_perc_sup, 1))])
 
 # ---- Comuni -------------------------------------------------------------------------------
 
-dc <- as.data.table(read_parquet("input/derivati/decessi_comune.parquet"))
+# I decessi per comune non sono nel repository (15 MB): li produce 01_prepara_decessi.R dal
+# file Istat. Senza, lo script si ferma qui: le tabelle nazionali e provinciali sono già scritte.
+F_COM <- "input/derivati/decessi_comune.parquet"
+if (!file.exists(F_COM)) {
+  cat("\nManca", F_COM, ": salto classi di comuni e città.\n")
+  quit(save = "no")
+}
+dc <- as.data.table(read_parquet(F_COM))
 dc[, data := as.IDate(data)]
 dc <- comuni[, .(cod_comune, cod_prov)][dc, on = "cod_comune"]
 
@@ -253,7 +269,7 @@ cl[, citta := CITTA[cod_comune]]
 oss_comuni <- function(cods, eta_sel = NULL) {
   x <- oc[cod_comune %in% cods & (is.null(eta_sel) | eta %in% eta_sel)]
   sapply(seq_len(np), function(p) {
-    y <- x[data %between% c(PERIODI$inizio[p], PERIODI$fine[p])]
+    y <- x[in_periodo(data, p)]
     c(sum(y$n * y$fattore), sum(y$n))
   })
 }
@@ -274,8 +290,8 @@ per_comuni <- function(var, eta_sel = NULL, livello = "naz") {
 
 cc <- rbindlist(lapply(c("ampiezza", "urbanizzazione", "altimetria", "costa"), per_comuni))
 fwrite(arrot(cc), "output/eccesso_comuni_classi.csv")
-cat("\nClassi di comuni, 17-30 giugno:\n")
-print(cc[periodo == "17-30 giugno", .(variabile, gruppo, atteso = round(atteso),
+cat("\nClassi di comuni, maggio-agosto:\n")
+print(cc[periodo == "maggio-agosto", .(variabile, gruppo, atteso = round(atteso),
                                       eccesso = round(eccesso), perc = round(ecc_perc, 1),
                                       inf = round(ecc_perc_inf, 1), sup = round(ecc_perc_sup, 1))])
 
@@ -285,17 +301,16 @@ citta <- rbind(per_comuni("citta", livello = "reg")[, eta := "tutte"],
 # confronto con una baseline alla SiSMG: media degli stessi giorni 2016-2025
 # (osservati grezzi, anni COVID compresi), solo 65+
 naive <- rbindlist(lapply(seq_len(np), function(p) {
-  md0 <- format(PERIODI$inizio[p], "%m-%d"); md1 <- format(PERIODI$fine[p], "%m-%d")
-  x <- dc[cod_comune %in% names(CITTA) & eta != "0-64" & year(data) %between% c(2016, 2025) &
-            format(data, "%m-%d") >= md0 & format(data, "%m-%d") <= md1]
+  x <- dc[cod_comune %in% names(CITTA) & eta != "0-64" & year(data) %between% c(2016, 2025)]
+  x <- x[in_periodo(format(data, "%m-%d"), p)]
   x[, .(atteso_media_2016_2025 = sum(n) / 10), by = .(gruppo = CITTA[cod_comune])][
     , periodo := PERIODI$periodo[p]]
 }))
 citta <- naive[, eta := "65+"][citta, on = .(gruppo, periodo, eta)]
 citta[, eccesso_media_2016_2025 := oss_grezzi - atteso_media_2016_2025]
 fwrite(arrot(citta), "output/eccesso_citta.csv")
-cat("\nCittà, 65+, 18-30 giugno e 25 maggio-30 giugno (finestre SiSMG):\n")
-print(citta[eta == "65+" & periodo %in% c("18-30 giugno", "25 maggio-30 giugno"),
+cat("\nCittà, 65+, maggio-agosto e totale delle ondate:\n")
+print(citta[eta == "65+" & periodo %in% c("maggio-agosto", "ondate (totale)"),
             .(gruppo, periodo, oss = round(oss), atteso = round(atteso), eccesso = round(eccesso),
               perc = round(ecc_perc, 1), inf = round(ecc_perc_inf, 1), sup = round(ecc_perc_sup, 1),
               media1625 = round(atteso_media_2016_2025),

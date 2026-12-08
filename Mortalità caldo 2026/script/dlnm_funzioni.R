@@ -24,7 +24,7 @@ suppressPackageStartupMessages({
   library(parallel)
 })
 
-RADICE_PROG <- "/Users/lorenzoruffino/Documents/Progetti/data-viz/Mortalità caldo 2026"
+RADICE_PROG <- "."   # gli script si lanciano dalla cartella del progetto
 DIR_DER  <- file.path(RADICE_PROG, "input/derivati")
 DIR_DLNM <- file.path(DIR_DER, "dlnm")
 DIR_OUT  <- file.path(RADICE_PROG, "output")
@@ -32,7 +32,7 @@ DIR_DIAG <- file.path(DIR_OUT, "diagnostica")
 for (d in c(DIR_DLNM, DIR_OUT, DIR_DIAG)) dir.create(d, showWarnings = FALSE, recursive = TRUE)
 
 N_CORE <- max(1L, detectCores() - 2L)
-DATA_FINE <- as.IDate("2026-06-30")   # ultimo giorno con i decessi
+DATA_FINE <- as.IDate("2026-08-31")   # ultimo giorno della stagione calda con i decessi (dati fino al 30/9)
 
 # ---- Specifiche -----------------------------------------------------------------
 
@@ -48,7 +48,7 @@ spec_base <- list(
   df_stag   = 4,
   anni_escl = 2020,
   anno_max  = 2026,             # ultimo anno usato nella stima
-  tv        = "no",             # rischio variabile nel tempo: "no", "lin", "post"
+  tv        = "no",             # rischio variabile nel tempo: "no", "lin", "post", "a2026"
   eta       = NULL,             # filtro strato: classi d'età
   sesso     = NULL              # filtro strato: "M" / "F"
 )
@@ -84,7 +84,8 @@ SPEC_SENS <- list(
   nodi_25_50_75 = modifica_spec("nodi_25_50_75", pct_var = c(25, 50, 75)),
   senza_2026   = modifica_spec("senza_2026", anno_max = 2025),
   tv_lin       = modifica_spec("tv_lin", tv = "lin"),
-  tv_post      = modifica_spec("tv_post", tv = "post", anni_escl = 2020:2022)
+  tv_post      = modifica_spec("tv_post", tv = "post", anni_escl = 2020:2022),
+  curva_2026   = modifica_spec("curva_2026", tv = "a2026")
 )
 
 # ---- Dati -------------------------------------------------------------------------
@@ -207,10 +208,12 @@ stima_prov <- function(p, dec_s, temp, spec, salva_fitted = FALSE) {
     mod <- glm(d$n ~ cb + d$anno + S + d$dow + d$fest, family = quasipoisson())
   } else {
     # rischio variabile nel tempo: interazione della crossbasis con un trend
-    # lineare centrato sul 2026 ("lin") o con l'indicatore 2011-2019 ("post").
-    # In entrambi i casi i coefficienti di 'cb' sono la curva recente
-    # (2026 per "lin", 2023-2026 per "post", che esclude 2020-2022).
-    w <- if (spec$tv == "lin") yy - 2026 else as.numeric(yy <= 2019)
+    # lineare centrato sul 2026 ("lin"), con l'indicatore 2011-2019 ("post") o
+    # con l'indicatore degli anni diversi dal 2026 ("a2026": curva propria del
+    # 2026, stimata solo sull'estate 2026 e messa in comune tra le province
+    # dalla meta-regressione). I coefficienti di 'cb' sono la curva recente
+    # (2026 per "lin" e "a2026", 2023-2026 per "post", che esclude 2020-2022).
+    w <- switch(spec$tv, lin = yy - 2026, post = as.numeric(yy <= 2019), a2026 = as.numeric(yy != 2026))
     zint <- unclass(cb) * w
     mod <- glm(d$n ~ cb + zint + d$anno + S + d$dow + d$fest, family = quasipoisson())
   }
@@ -226,7 +229,8 @@ stima_prov <- function(p, dec_s, temp, spec, salva_fitted = FALSE) {
               disp = summary(mod)$dispersion, conv = mod$converged,
               nobs = nrow(d), ndec = sum(d$n), na_coef = any(is.na(cf)))
   if (spec$tv != "no") {
-    # curva del periodo di confronto: 2011 per "lin", 2011-2019 per "post"
+    # curva del periodo di confronto: 2011 per "lin", 2011-2019 per "post",
+    # 2011-2025 (senza 2020) per "a2026"
     iz <- grep("^zint", names(coef(mod)))
     k <- if (spec$tv == "lin") 2011 - 2026 else 1
     M <- cbind(diag(length(ind)), k * diag(length(ind)))

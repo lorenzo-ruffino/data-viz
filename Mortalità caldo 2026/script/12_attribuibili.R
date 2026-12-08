@@ -21,14 +21,17 @@
 # In più, per la specifica principale, la prospettiva in avanti (forward) con i
 # BLUP della curva cumulata (come attrdl con coefficienti ridotti): attribuisce
 # i decessi al giorno di esposizione. Per le esposizioni degli ultimi 21 giorni
-# di giugno 2026 i decessi futuri sono solo in parte disponibili (media sui
-# giorni disponibili).
+# di agosto 2026 i decessi futuri cadono in settembre: ci sono (dati fino al
+# 30 settembre) e si usa la loro media.
 #
-# Output: input/derivati/dlnm/attr_<nome>.rds (simulazioni per periodo e provincia)
+# Output: input/derivati/dlnm/attr_principale.rds (simulazioni per periodo e provincia)
 #         output/attribuibili_periodi.csv, output/attribuibili_giornalieri_italia.csv,
 #         output/attribuibili_regioni.csv, output/attribuibili_sensibilita.csv
 
-source("/Users/lorenzoruffino/Documents/Progetti/data-viz/Mortalità caldo 2026/script/dlnm_funzioni.R")
+# Da lanciare dalla cartella del progetto (data-viz/Mortalità caldo 2026):
+#   Rscript script/12_attribuibili.R
+stopifnot("Lanciare dalla cartella del progetto" = file.exists("script/dlnm_funzioni.R"))
+source("script/dlnm_funzioni.R")
 
 NSIM <- 1000
 ana  <- carica_anagrafica()
@@ -39,37 +42,60 @@ temp <- carica_temperature()
 
 rng <- function(a, b) seq(as.IDate(a), as.IDate(b), by = 1)
 periodi <- rbindlist(list(
-  data.table(periodo = "2026 15 mag-30 giu", data = rng("2026-05-15", "2026-06-30")),
+  data.table(periodo = "2026 mag-ago",       data = rng("2026-05-01", "2026-08-31")),
+  data.table(periodo = "2026 giu-ago",       data = rng("2026-06-01", "2026-08-31")),
   data.table(periodo = "2026 maggio",        data = rng("2026-05-01", "2026-05-31")),
   data.table(periodo = "2026 giugno",        data = rng("2026-06-01", "2026-06-30")),
+  data.table(periodo = "2026 luglio",        data = rng("2026-07-01", "2026-07-31")),
+  data.table(periodo = "2026 agosto",        data = rng("2026-08-01", "2026-08-31")),
+  data.table(periodo = "2026 ondata 21 mag-1 giu", data = rng("2026-05-21", "2026-06-01")),
+  data.table(periodo = "2026 ondata 17 giu-1 lug", data = rng("2026-06-17", "2026-07-01")),
+  data.table(periodo = "2026 ondata 7-19 lug",     data = rng("2026-07-07", "2026-07-19")),
+  data.table(periodo = "2026 ondata 28 lug-16 ago", data = rng("2026-07-28", "2026-08-16")),
+  data.table(periodo = "2026 ondata 27-31 ago",    data = rng("2026-08-27", "2026-08-31")),
+  data.table(periodo = "2026 ondate (totale)", data = c(rng("2026-05-21", "2026-06-01"), rng("2026-06-17", "2026-07-01"),
+                                                        rng("2026-07-07", "2026-07-19"), rng("2026-07-28", "2026-08-16"),
+                                                        rng("2026-08-27", "2026-08-31"))),
   data.table(periodo = "2026 21-29 mag",     data = rng("2026-05-21", "2026-05-29")),
-  data.table(periodo = "2026 30 mag-16 giu", data = rng("2026-05-30", "2026-06-16")),
-  data.table(periodo = "2026 6-14 giu",      data = rng("2026-06-06", "2026-06-14")),
   data.table(periodo = "2026 17-30 giu",     data = rng("2026-06-17", "2026-06-30")),
-  data.table(periodo = "2026 15-28 giu",     data = rng("2026-06-15", "2026-06-28")),
-  data.table(periodo = "2026 25 mag-30 giu", data = rng("2026-05-25", "2026-06-30")),
-  data.table(periodo = "2025 giugno",        data = rng("2025-06-01", "2025-06-30")),
-  data.table(periodo = "2025 luglio",        data = rng("2025-07-01", "2025-07-31")),
+  data.table(periodo = "2026 2-16 giu",      data = rng("2026-06-02", "2026-06-16")),
+  data.table(periodo = "2025 mag-ago",       data = rng("2025-05-01", "2025-08-31")),
+  data.table(periodo = "2024 mag-ago",       data = rng("2024-05-01", "2024-08-31")),
+  data.table(periodo = "2023 mag-ago",       data = rng("2023-05-01", "2023-08-31")),
+  data.table(periodo = "2022 mag-ago",       data = rng("2022-05-01", "2022-08-31")),
+  data.table(periodo = "2021 mag-ago",       data = rng("2021-05-01", "2021-08-31")),
+  data.table(periodo = "2019 mag-ago",       data = rng("2019-05-22", "2019-08-31")),
+  data.table(periodo = "2018 mag-ago",       data = rng("2018-05-22", "2018-08-31")),
+  data.table(periodo = "2017 mag-ago",       data = rng("2017-05-22", "2017-08-31")),
+  data.table(periodo = "2016 mag-ago",       data = rng("2016-05-22", "2016-08-31")),
+  data.table(periodo = "2015 mag-ago",       data = rng("2015-05-22", "2015-08-31")),
   data.table(periodo = "2025 giu-ago",       data = rng("2025-06-01", "2025-08-31")),
   data.table(periodo = "2024 giu-ago",       data = rng("2024-06-01", "2024-08-31")),
   data.table(periodo = "2023 giu-ago",       data = rng("2023-06-01", "2023-08-31")),
   data.table(periodo = "2022 giu-ago",       data = rng("2022-06-01", "2022-08-31")),
+  data.table(periodo = "2021 giu-ago",       data = rng("2021-06-01", "2021-08-31")),
+  data.table(periodo = "2019 giu-ago",       data = rng("2019-06-01", "2019-08-31")),
+  data.table(periodo = "2018 giu-ago",       data = rng("2018-06-01", "2018-08-31")),
+  data.table(periodo = "2017 giu-ago",       data = rng("2017-06-01", "2017-08-31")),
+  data.table(periodo = "2016 giu-ago",       data = rng("2016-06-01", "2016-08-31")),
+  data.table(periodo = "2015 giu-ago",       data = rng("2015-06-01", "2015-08-31")),
+  data.table(periodo = "2025 giugno",        data = rng("2025-06-01", "2025-06-30")),
+  data.table(periodo = "2025 luglio",        data = rng("2025-07-01", "2025-07-31")),
   data.table(periodo = "2024 giugno",        data = rng("2024-06-01", "2024-06-30")),
   data.table(periodo = "2023 giugno",        data = rng("2023-06-01", "2023-06-30")),
   data.table(periodo = "2022 giugno",        data = rng("2022-06-01", "2022-06-30")),
-  data.table(periodo = "2019 giugno",        data = rng("2019-06-01", "2019-06-30")),
-  data.table(periodo = "2019 giu-ago",       data = rng("2019-06-01", "2019-08-31"))
+  data.table(periodo = "2019 giugno",        data = rng("2019-06-01", "2019-06-30"))
 ))
+# Nota: negli anni 2011-2019 le temperature partono dal 1° maggio, quindi i
+# primi 21 giorni di maggio non hanno la storia dei lag: per confrontare estati
+# intere quegli anni partono dal 22 maggio ("mag-ago" 2015-2018) o si usa giu-ago.
 ORDINE_PERIODI <- unique(periodi$periodo)
-date_target <- sort(unique(c(periodi$data, rng("2026-05-01", "2026-06-30"))))
-date_giorn  <- rng("2026-05-01", "2026-06-30")   # serie giornaliera nazionale
+date_target <- sort(unique(c(periodi$data, rng("2026-05-01", "2026-08-31"))))
+date_giorn  <- rng("2026-05-01", "2026-08-31")   # serie giornaliera nazionale
 
-# Completamento dei decessi di giugno 2026 (sensibilità): fattore nazionale per
-# giorno (output/qualita_fattori_giugno2026.csv) con la revisione regionale
-# scalata dal moltiplicatore della regione (output/qualita_fattori_regione.csv):
-# fattore = 1 + (fattore nazionale - 1) x moltiplicatore. Maggio non è corretto.
-fatt_g <- fread(file.path(DIR_OUT, "qualita_fattori_giugno2026.csv"))[, .(data = as.IDate(data), fattore)]
-fatt_r <- fread(file.path(DIR_OUT, "qualita_fattori_regione.csv"))[, .(cod_reg, moltiplicatore)]
+# Completamento dei decessi 2026 (sensibilità): fattore per regione e giorno da
+# 20_completezza.R (input/derivati/fattori_completezza.csv).
+fatt_rg <- fread(file.path(DIR_DER, "fattori_completezza.csv"))[, .(cod_reg, data = as.IDate(data), fattore)]
 
 # ---- Attribuzione per provincia ---------------------------------------------
 
@@ -80,9 +106,9 @@ attr_prov <- function(r, dp, tp, tvar, coefs, completezza = FALSE, forward = FAL
   casi <- dd$n
   if (completezza) {
     reg <- ana[cod_prov == p, cod_reg]
-    f <- fatt_g$fattore[match(dd$data, fatt_g$data)]
-    f <- ifelse(is.na(f), 1, 1 + (f - 1) * fatt_r[cod_reg == reg, moltiplicatore])
-    casi <- casi * f
+    fr <- fatt_rg[cod_reg == reg]
+    f <- fr$fattore[match(dd$data, fr$data)]
+    casi <- casi * ifelse(is.na(f), 1, f)
   }
   X <- matrice_lag(tp, tvar, date_target, r$lag)
   cen <- r$mmt
@@ -140,7 +166,9 @@ attribuisci <- function(nome, nsim = NSIM, completezza = FALSE, forward = FALSE,
               completezza, forward, sims_red[[p]])
   }, mc.cores = N_CORE)
   out <- list(nome = etichetta, spec = s, prov = res)
-  saveRDS(out, file.path(DIR_DLNM, sprintf("attr_%s.rds", etichetta)))
+  # su disco solo la specifica principale (riletta più sotto per la serie giornaliera):
+  # le simulazioni delle altre pesano centinaia di MB ciascuna e non sono riusate
+  if (etichetta == "principale") saveRDS(out, file.path(DIR_DLNM, sprintf("attr_%s.rds", etichetta)))
   out
 }
 
@@ -213,7 +241,7 @@ fwrite(tab, file.path(DIR_OUT, "attribuibili_periodi.csv"))
 
 # tabella regionale compatta (specifica principale, 2026)
 reg <- tab[strato == "principale" & livello == "regione" & tipo %in% c("caldo", "anomalia", "anomalia_calda") &
-             periodo %in% c("2026 15 mag-30 giu", "2026 giugno", "2026 17-30 giu", "2026 21-29 mag")]
+             periodo %in% c("2026 mag-ago", "2026 giu-ago", "2026 giugno", "2026 luglio", "2026 agosto", "2026 ondate (totale)")]
 fwrite(reg, file.path(DIR_OUT, "attribuibili_regioni.csv"))
 
 # ---- Serie giornaliera nazionale --------------------------------------------
@@ -254,5 +282,5 @@ setnames(sens, "strato", "specifica")
 fwrite(sens, file.path(DIR_OUT, "attribuibili_sensibilita.csv"))
 
 cat("tempo totale:", format(Sys.time() - t0), "\n")
-print(dcast(sens[tipo == "caldo" & periodo %in% c("2026 15 mag-30 giu", "2026 giugno", "2026 17-30 giu", "2026 21-29 mag", "2024 giu-ago")],
+print(dcast(sens[tipo == "caldo" & periodo %in% c("2026 mag-ago", "2026 giugno", "2026 luglio", "2026 agosto", "2024 giu-ago")],
             specifica ~ periodo, value.var = "an", fun.aggregate = function(x) round(sum(x))))

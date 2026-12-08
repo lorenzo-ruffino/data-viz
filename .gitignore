@@ -79,8 +79,8 @@ Efficacia donazioni/
 Italia senza migrazione dal 1995/
 Classi sovraffollate/
 
-# README con dettagli della rete e dell'archivio locali
-Mortalità caldo 2026/README.md
+# Note con dettagli della rete e dell'archivio locali
+Mortalità caldo 2026/NOTE_LOCALI.md
 Temperature Copernicus/README.md
 
 # Cache e file locali
@@ -95,9 +95,15 @@ __pycache__/
 # Dati di modelli esterni, da non ridistribuire
 Midterm 2026/input/modelli_*.json
 
-# Microdati decessi Istat (pesanti, riscaricabili)
+# Microdati decessi Istat (pesanti, riscaricabili) e file intermedi.
+# Restano nel repository solo i derivati leggeri che servono a rifare l'analisi dallo script 21.
 Mortalità caldo 2026/input/istat/
-Mortalità caldo 2026/input/derivati/
+Mortalità caldo 2026/input/derivati/*
+!Mortalità caldo 2026/input/derivati/comuni.csv
+!Mortalità caldo 2026/input/derivati/decessi_provincia.parquet
+!Mortalità caldo 2026/input/derivati/temperatura_provincia.parquet
+!Mortalità caldo 2026/input/derivati/popolazione_provincia.parquet
+!Mortalità caldo 2026/input/derivati/fattori_completezza.csv
 Mortalità caldo 2026/input/istat_rilasci_precedenti/
 Mortalità caldo 2026/input/istat_popolazione/
 
