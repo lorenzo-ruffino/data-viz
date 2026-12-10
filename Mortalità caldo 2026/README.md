@@ -118,14 +118,6 @@ Gli script 21, 22 e 12 usano estrazioni casuali con seme fisso: rilanciati danno
 | `grafici_thread.R` | grafici di una versione precedente, non usati nell'articolo |
 | `dlnm_funzioni.R` | funzioni e specifiche del modello decessi-temperature |
 
-## Revisioni
-
-L'analisi è passata da due revisioni avversarie. La prima (2/12/2026) ha riguardato il metodo: i
-controlli entrati nei risultati sono gli script 14, 15 e 26b. La seconda (7/12/2026) ha riguardato
-il codice: un revisore ha riletto tutti gli script e rieseguito le parti calcolabili, un altro ha
-ricalcolato i numeri dell'articolo con codice proprio partendo dal file Istat. I numeri coincidono.
-Da quella revisione vengono lo script 28 e le precisazioni qui sotto.
-
 ## Cose da sapere quando si leggono i numeri
 
 - L'atteso dell'intera estate dipende dalla tendenza stimata su nove anni. Con riferimenti diversi
